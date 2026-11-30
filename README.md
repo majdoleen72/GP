@@ -47,25 +47,10 @@ In Release 1, detection runs on a laptop for development and testing. The final 
 
 ```
 GP/
-├── Raspberry_Pi/                  Helmet camera TCP streaming server (runs on the Raspberry Pi 4)
-├── Vehicle_Proximity_Detection/   YOLOv8-Nano + BoT-SORT proximity detection and the BLE LED manager
+├── labtop/   YOLOv8-Nano + BoT-SORT proximity detection and the BLE LED manager
 ├── Drowsiness_Detection/          Drowsiness detection, eye model, and LED bridge
 └── RiderShield_App/               Flutter mobile application
 ```
-
----
-
-## Raspberry_Pi
-
-`pi_camera.py` runs on the Raspberry Pi 4 in the helmet. It captures camera frames, encodes them as JPEG, and serves them over TCP to the laptop. Each frame is sent as a fixed header followed by the JPEG bytes:
-
-| Field | Type |
-|---|---|
-| Frame sequence number | unsigned 32-bit integer |
-| JPEG size in bytes | unsigned 32-bit integer |
-| Capture timestamp | 64-bit float |
-
-The header is big-endian (`>IId`). The laptop keeps only the newest frame, so detection always runs on the latest image instead of a growing backlog.
 
 ---
 
