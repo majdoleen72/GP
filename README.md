@@ -1,4 +1,3 @@
-# GP
 # RiderShield
 
 **Smart safety for motorcycle riders.** RiderShield is a graduation project (IT496, Release 1) at King Saud University, College of Computer and Information Sciences, Department of Information Technology. It combines a smart motorcycle helmet with an Android application built in Flutter.
@@ -48,17 +47,17 @@ In Release 1, detection runs on a laptop for development and testing. The final 
 
 ```
 GP/
-├── Raspberry_Pi/           Helmet camera TCP streaming server (runs on the Raspberry Pi 4)
-├── Vehicle_Proximity/      YOLOv8-Nano + BoT-SORT vehicle proximity detection and BLE LED manager
-├── Drowsiness_Detection/   Drowsiness detection, eye model, and LED bridge
-└── RiderShield_App/        Flutter mobile application
+├── Raspberry_Pi/                  Helmet camera TCP streaming server (runs on the Raspberry Pi 4)
+├── Vehicle_Proximity_Detection/   YOLOv8-Nano + BoT-SORT proximity detection and the BLE LED manager
+├── Drowsiness_Detection/          Drowsiness detection, eye model, and LED bridge
+└── RiderShield_App/               Flutter mobile application
 ```
 
 ---
 
 ## Raspberry_Pi
 
-The Raspberry Pi 4 in the helmet captures camera frames, encodes them as JPEG, and serves them over TCP to the laptop. Each frame is sent as a fixed header followed by the JPEG bytes:
+`pi_camera.py` runs on the Raspberry Pi 4 in the helmet. It captures camera frames, encodes them as JPEG, and serves them over TCP to the laptop. Each frame is sent as a fixed header followed by the JPEG bytes:
 
 | Field | Type |
 |---|---|
@@ -70,7 +69,7 @@ The header is big-endian (`>IId`). The laptop keeps only the newest frame, so de
 
 ---
 
-## Vehicle_Proximity
+## Vehicle_Proximity_Detection
 
 ### Main files
 
@@ -78,11 +77,12 @@ The header is big-endian (`>IId`). The laptop keeps only the newest frame, so de
 |---|---|
 | `laptop_yolo_tcp_proximity_safe_test.py` | Receives the Pi camera stream over TCP, runs YOLOv8-Nano with BoT-SORT tracking, and computes the proximity level (LED output disabled, for testing) |
 | `run_yolo_with_leds.py` | Runs the same detector with the real BLE LED manager enabled |
-| `ble_led_sender.py` | BLE LED manager that sends the current status to the `RiderShield-Helmet` device |
-| `config.py` | Stream address, YOLO model path, confidence and IoU thresholds, tracker, and vehicle classes |
-| `risk_engine.py` | Combines per-vehicle levels into one overall level and stabilizes it over time |
+| `ble_led_sender.py` | Single BLE writer: combines the proximity status with the drowsiness level from `drowsiness_led_bridge.py` and writes the higher of the two to the `RiderShield-Helmet` device |
+| `config.py` | Stream address and port, YOLO model path, confidence (0.25) and IoU (0.50) thresholds, BoT-SORT tracker, vehicle classes (car, motorcycle, bus, truck), and BLE settings |
+| `risk_engine.py` | Takes the highest per-vehicle level as the overall level and stabilizes it over time |
 | `visual_ttc.py` | Experimental optical time-to-collision (TTC) per tracked vehicle |
 | `yolov8n.pt` | YOLOv8-Nano weights |
+| `requirements.txt` | Python dependencies |
 
 ### How it works
 
@@ -97,7 +97,7 @@ The header is big-endian (`>IId`). The laptop keeps only the newest frame, so de
 | 0.38 to less than 0.53 | Medium |
 | 0.53 or more | High |
 
-5. The per-vehicle levels are combined into one stabilized overall level, which is sent to the helmet LEDs.
+5. The highest per-vehicle level becomes the overall level. It is stabilized over time, then sent to the helmet LEDs together with the drowsiness level.
 6. TTC is shown on screen for tracked vehicles but does not change the level.
 
 The status is `UNKNOWN` when the stream is stale, the connection drops, or no vehicle is detected, because none of these prove that the road is safe. `S` is an image-size cue, not a measured distance.
@@ -105,8 +105,8 @@ The status is `UNKNOWN` when the stream is stale, the connection drops, or no ve
 ### Running
 
 ```bash
-cd Vehicle_Proximity
-pip install ultralytics opencv-python numpy bleak
+cd Vehicle_Proximity_Detection
+pip install -r requirements.txt
 
 # Set the Pi address if it differs from the default 172.20.10.3
 export RIDERSHIELD_PI_HOST=<pi-ip-address>
@@ -129,7 +129,7 @@ Press `Q` to quit.
 | File | Purpose |
 |---|---|
 | `ridershield_drowsiness_hybrid.py` | Main Release 1 detector: EAR + iris gaze + Keras model, with saved per-user calibration |
-| `drowsiness_led_bridge.py` | Sends the current drowsiness level to the BLE LED manager running on the laptop, which forwards it to the helmet |
+| `drowsiness_led_bridge.py` | Sends the current drowsiness level to the BLE LED manager (`Vehicle_Proximity_Detection/ble_led_sender.py`), which forwards it to the helmet |
 | `ble_test.py` | Quick check that the laptop can find the `RiderShield-Helmet` BLE device and write a level to it |
 | `test_levels.py` | Earlier version that connects to the helmet over BLE directly and uses EAR + model + PERCLOS |
 | `test_eye_only.py`, `test.py` | Earlier model-only tests (PERCLOS on the eye model output) |
